@@ -1,0 +1,31 @@
+{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}ITAMS{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"><link rel="stylesheet" href="{% static 'css/app.css' %}"></head><body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar">
+ <a class="brand" href="{% url 'ITAMS:dashboard' %}"><span class="brand-logo"><i class="bi bi-hdd-network-fill"></i></span><span><b>ITAMS</b><small>Asset Management</small></span></a>
+ <nav>
+  <div class="nav-caption">Workspace</div>
+  <a href="{% url 'ITAMS:dashboard' %}" data-exact><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+  <div class="nav-caption">Management</div>
+  <a href="{% url 'ITAMS:module_list' 'departments' %}"><i class="bi bi-diagram-3-fill"></i>Departments</a>
+  <a href="{% url 'ITAMS:module_list' 'employees' %}"><i class="bi bi-people-fill"></i>Employees</a>
+  <a href="{% url 'ITAMS:module_list' 'categories' %}"><i class="bi bi-tags-fill"></i>Asset Categories</a>
+  <a href="{% url 'ITAMS:module_list' 'assets' %}"><i class="bi bi-laptop"></i>Assets</a>
+  <a href="{% url 'ITAMS:module_list' 'assignments' %}"><i class="bi bi-arrow-left-right"></i>Assignments</a>
+  <a href="{% url 'ITAMS:module_list' 'services' %}"><i class="bi bi-wrench-adjustable"></i>Servicing</a>
+  <a href="{% url 'ITAMS:module_list' 'damages' %}"><i class="bi bi-exclamation-triangle-fill"></i>Damage Reports</a>
+  <div class="nav-caption">Insights</div>
+  <a href="{% url 'ITAMS:reports' %}"><i class="bi bi-bar-chart-line-fill"></i>Reports</a>
+  <a href="/admin/"><i class="bi bi-shield-lock-fill"></i>Admin Panel</a>
+ </nav>
+ <div class="side-user"><span class="avatar">{{ request.user.username|slice:":1"|upper }}</span><div><b>{{ request.user.username }}</b><small>Signed in</small></div>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button title="Logout"><i class="bi bi-box-arrow-right"></i></button></form></div>
+</aside>
+<div class="content-wrap">
+ <header class="mobilebar"><button id="menuBtn" aria-label="Menu"><i class="bi bi-list"></i></button><b>ITAMS</b></header>
+ <main class="main-content">{% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}{% block content %}{% endblock %}<footer>ITAMS · IT Asset Management System</footer></main>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>(function(){var p=location.pathname.replace(/\/$/,'')||'/';document.querySelectorAll('.sidebar nav a').forEach(function(a){var h=a.getAttribute('href').replace(/\/$/,'')||'/';var on=a.hasAttribute('data-exact')?p===h:(p===h||p.indexOf(h+'/')===0);if(on)a.classList.add('active')});var b=document.getElementById('menuBtn');if(b)b.onclick=function(){document.getElementById('sidebar').classList.toggle('open')}})();</script>
+</body></html>

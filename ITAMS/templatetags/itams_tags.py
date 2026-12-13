@@ -1,0 +1,16 @@
+from django import template
+register=template.Library()
+@register.filter
+def lookup(obj,field):
+ value=obj
+ for part in field.split('__'):
+  try: value=getattr(value,part)
+  except Exception: return ''
+ return value
+
+@register.filter
+def badge(value):
+ """Map a status/type string to a colour class, e.g. 'Under Service' -> b-amber."""
+ v=str(value).strip().lower()
+ m={'available':'green','active':'green','completed':'green','resolved':'green','returned':'slate','assigned':'blue','in progress':'blue','open':'amber','under service':'amber','under review':'amber','reported':'red','damaged':'red','retired':'slate','inactive':'slate','personal':'violet','infrastructure':'cyan'}
+ return 'b-'+m.get(v,'slate')
