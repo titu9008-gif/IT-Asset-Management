@@ -1,0 +1,34 @@
+{% extends 'ITAMS/base.html' %}{% load itams_tags %}{% block title %}{{ asset.asset_code }} · ITAMS{% endblock %}
+{% block content %}
+<div class="page-heading">
+ <div><span class="eyebrow">Asset</span><h1>{{ asset.name }}</h1><p><span class="code">{{ asset.asset_code }}</span> &nbsp;<span class="pill {{ asset.status|badge }}">{{ asset.status }}</span> <span class="pill {{ asset.asset_type|badge }}">{{ asset.asset_type }}</span></p></div>
+ <div class="d-flex gap-2 flex-wrap">
+  <a class="btn btn-light" href="{% url 'ITAMS:module_list' 'assets' %}"><i class="bi bi-arrow-left"></i> Back</a>
+  <a class="btn btn-light" href="{% url 'ITAMS:asset_labels' %}?ids={{ asset.pk }}" target="_blank"><i class="bi bi-printer"></i> Print label</a>
+  {% if is_admin %}<a class="btn btn-accent" href="{% url 'ITAMS:module_update' 'assets' asset.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>{% endif %}
+ </div>
+</div>
+<div class="row g-3 mb-3">
+ <div class="col-lg-8"><div class="panel h-100"><div class="panel-head"><h5>Details</h5></div>
+  <dl class="detail-grid">
+   <div><dt>Category</dt><dd>{{ asset.category }}</dd></div>
+   <div><dt>Serial number</dt><dd>{{ asset.serial_number|default:'—' }}</dd></div>
+   <div><dt>Purchase date</dt><dd>{{ asset.purchase_date }}</dd></div>
+   <div><dt>Purchase cost</dt><dd>{{ asset.purchase_cost }}</dd></div>
+   <div><dt>Department</dt><dd>{{ asset.department|default:'—' }}</dd></div>
+   <div><dt>Location</dt><dd>{{ asset.location|default:'—' }}</dd></div>
+   <div><dt>Assigned to</dt><dd>{% if current %}{{ current.employee }} <small class="text-muted">since {{ current.assigned_date }}</small>{% else %}—{% endif %}</dd></div>
+   <div><dt>Warranty until</dt><dd>{% if warranty_until %}{{ warranty_until }}{% else %}—{% endif %}</dd></div>
+   <div class="wide"><dt>Description</dt><dd>{{ asset.description|default:'—' }}</dd></div>
+  </dl></div></div>
+ <div class="col-lg-4"><div class="panel h-100 text-center"><div class="panel-head"><h5>QR code</h5></div>
+  <img class="qr-img" src="{{ qr_uri }}" alt="QR code for {{ asset.asset_code }}">
+  <p class="text-muted small mt-2 mb-3">Scan to open this page.</p>
+  <a class="btn btn-light btn-sm" href="{% url 'ITAMS:asset_qr' asset.pk %}?download=1"><i class="bi bi-download"></i> Download PNG</a></div></div>
+</div>
+<div class="row g-3">
+ <div class="col-lg-4"><div class="panel h-100"><div class="panel-head"><h5>Assignments</h5></div><div class="table-responsive"><table class="table"><thead><tr><th>Employee</th><th>From</th><th>Status</th></tr></thead><tbody>{% for a in assignments %}<tr><td>{{ a.employee.full_name }}</td><td>{{ a.assigned_date }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>{% empty %}<tr><td colspan="3" class="empty">None.</td></tr>{% endfor %}</tbody></table></div></div></div>
+ <div class="col-lg-4"><div class="panel h-100"><div class="panel-head"><h5>Service history</h5></div><div class="table-responsive"><table class="table"><thead><tr><th>Vendor</th><th>Date</th><th>Warranty</th><th>Status</th></tr></thead><tbody>{% for s in services %}<tr><td>{{ s.vendor }}</td><td>{{ s.service_date }}</td><td>{{ s.warranty_until|default:'—' }}</td><td><span class="pill {{ s.status|badge }}">{{ s.status }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">None.</td></tr>{% endfor %}</tbody></table></div></div></div>
+ <div class="col-lg-4"><div class="panel h-100"><div class="panel-head"><h5>Damage reports</h5></div><div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>By</th><th>Status</th></tr></thead><tbody>{% for d in damages %}<tr><td>{{ d.reported_date }}</td><td>{{ d.reported_by|default:'—' }}</td><td><span class="pill {{ d.status|badge }}">{{ d.status }}</span></td></tr>{% empty %}<tr><td colspan="3" class="empty">None.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

@@ -2,10 +2,18 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum,Count,Q
 from django.db import transaction
-from django.http import Http404
+import io,re
+import segno
+from django.conf import settings
+from django.http import Http404,HttpResponse
+from django.urls import reverse
+from django.utils import timezone
+from .reports import parse_filters,build_report
+from .exports import build_xlsx,build_pdf
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
 from .models import Department,Employee,AssetCategory,Asset,AssetAssignment,AssetService,AssetDamage
+from .permissions import admin_required
 from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,AssignmentForm,ServiceForm,DamageForm
 
 @login_required
@@ -57,21 +65,21 @@ def module_list(request,slug):
   for f in SEARCH[slug]: filters |= Q(**{f+'__icontains':search})
   qs=qs.filter(filters)
  return render(request,'ITAMS/module_list.html',{'slug':slug,'title':title,'objects':qs,'fields':FIELDS[slug],'labels':LABELS[slug],'search':search})
-@login_required
+@admin_required
 def module_create(request,slug):
  model,Form,title,key,single=get_module(slug); form=Form(request.POST or None)
  if request.method=='POST' and form.is_valid():
   try: form.save(); messages.success(request,f'{single} created successfully.'); return redirect('ITAMS:module_list',slug=slug)
   except Exception as e: form.add_error(None,str(e))
  return render(request,'ITAMS/form.html',{'form':form,'title':'Add '+single,'cancel_url':'ITAMS:module_list','slug':slug})
-@login_required
+@admin_required
 def module_update(request,slug,pk):
  model,Form,title,key,single=get_module(slug); obj=get_object_or_404(model,pk=pk); form=Form(request.POST or None,instance=obj)
  if request.method=='POST' and form.is_valid():
   try: form.save(); messages.success(request,f'{single} updated successfully.'); return redirect('ITAMS:module_list',slug=slug)
   except Exception as e: form.add_error(None,str(e))
  return render(request,'ITAMS/form.html',{'form':form,'title':'Edit '+single,'cancel_url':'ITAMS:module_list','slug':slug})
-@login_required
+@admin_required
 @require_POST
 def module_delete(request,slug,pk):
  model,Form,title,key,single=get_module(slug); obj=get_object_or_404(model,pk=pk)
@@ -85,4 +93,52 @@ def module_delete(request,slug,pk):
  return redirect('ITAMS:module_list',slug=slug)
 @login_required
 def reports(request):
- return render(request,'ITAMS/reports.html',{'by_department':Department.objects.annotate(employee_total=Count('employees')),'by_status':Asset.objects.values('status').annotate(total=Count('asset_id')).order_by('status'),'assets':Asset.objects.select_related('category','department')})
+ f=parse_filters(request.GET); data=build_report(f)
+ for e in f['errors']: messages.warning(request,e)
+ q=request.GET.copy(); q.pop('section',None)
+ return render(request,'ITAMS/reports.html',{**data,'filters':f,'categories':AssetCategory.objects.all(),'query':q.urlencode()})
+@login_required
+def reports_export(request,fmt):
+ """Download the report as Excel (xlsx) or PDF. ?section=<key> exports one table, default is everything; filters are kept."""
+ if fmt not in ('xlsx','pdf'): raise Http404('Unknown export format')
+ data=build_report(parse_filters(request.GET)); key=request.GET.get('section','all'); sections=data['sections']
+ if key!='all':
+  sections=[s for s in sections if s.key==key]
+  if not sections: raise Http404('Unknown report section')
+ body=build_xlsx(data,sections) if fmt=='xlsx' else build_pdf(data,sections)
+ ctype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if fmt=='xlsx' else 'application/pdf'
+ name='itams-report%s-%s.%s'%('' if key=='all' else '-'+key,timezone.localtime().strftime('%Y%m%d-%H%M'),fmt)
+ resp=HttpResponse(body,content_type=ctype); resp['Content-Disposition']='attachment; filename="%s"'%name
+ return resp
+
+# ---------- Asset detail page and QR codes ----------
+def asset_url(request,asset):
+ """Absolute address of the asset detail page (what the QR code opens)."""
+ path=reverse('ITAMS:asset_detail',args=[asset.pk])
+ return (settings.SITE_URL+path) if settings.SITE_URL else request.build_absolute_uri(path)
+def _qr(request,asset): return segno.make(asset_url(request,asset),error='m')
+@login_required
+def asset_detail(request,pk):
+ asset=get_object_or_404(Asset.objects.select_related('category','department'),pk=pk)
+ return render(request,'ITAMS/asset_detail.html',{'asset':asset,'warranty_until':asset.warranty_until,
+  'current':asset.assignments.select_related('employee').filter(status='Assigned').first(),
+  'assignments':asset.assignments.select_related('employee')[:10],'services':asset.services.all()[:10],'damages':asset.damage_reports.all()[:10],
+  'qr_uri':_qr(request,asset).svg_data_uri(scale=6,border=1)})
+@login_required
+def asset_qr(request,pk):
+ asset=get_object_or_404(Asset,pk=pk); buf=io.BytesIO(); _qr(request,asset).save(buf,kind='png',scale=10,border=2)
+ resp=HttpResponse(buf.getvalue(),content_type='image/png')
+ if request.GET.get('download'): resp['Content-Disposition']='attachment; filename="%s-qr.png"'%(re.sub(r'[^A-Za-z0-9_.-]+','_',asset.asset_code) or 'asset')
+ return resp
+@login_required
+def asset_labels(request):
+ """Printable sheet of QR labels. ?ids=1,2,3 limits it to chosen assets; ?q= reuses the list search."""
+ qs=Asset.objects.select_related('category')
+ ids=[int(i) for i in request.GET.get('ids','').split(',') if i.strip().isdigit()]
+ if ids: qs=qs.filter(pk__in=ids)
+ elif request.GET.get('q','').strip():
+  q=request.GET['q'].strip(); filters=Q()
+  for f in SEARCH['assets']: filters|=Q(**{f+'__icontains':q})
+  qs=qs.filter(filters)
+ labels=[{'asset':a,'qr':_qr(request,a).svg_data_uri(scale=4,border=1)} for a in qs]
+ return render(request,'ITAMS/asset_labels.html',{'labels':labels})
