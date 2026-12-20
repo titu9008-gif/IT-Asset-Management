@@ -70,6 +70,10 @@ class Asset(models.Model):
         if new!=self.status:
             Asset.objects.filter(pk=self.pk).update(status=new,updated_at=timezone.now())
             self.status=new
+    @property
+    def warranty_until(self):
+        """Latest warranty end date recorded on any service record for this asset (or None)."""
+        return self.services.exclude(warranty_until__isnull=True).aggregate(latest=models.Max('warranty_until'))['latest']
     def __str__(self): return f'{self.asset_code} - {self.name}'
 
 class AssetAssignment(models.Model):

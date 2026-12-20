@@ -27,7 +27,8 @@ MIDDLEWARE = [
 ROOT_URLCONF='config.urls'
 TEMPLATES=[{'BACKEND':'django.template.backends.django.DjangoTemplates','DIRS':[BASE_DIR/'templates'],
  'APP_DIRS':True,'OPTIONS':{'context_processors':['django.template.context_processors.request',
- 'django.contrib.auth.context_processors.auth','django.contrib.messages.context_processors.messages']}}]
+ 'django.contrib.auth.context_processors.auth','django.contrib.messages.context_processors.messages',
+ 'ITAMS.context_processors.roles']}}]
 WSGI_APPLICATION='config.wsgi.application'
 DATABASES={'default':{'ENGINE':'django.db.backends.mysql','NAME':os.getenv('DB_NAME','itams_complete'),
  'USER':os.getenv('DB_USER','root'),'PASSWORD':os.getenv('DB_PASSWORD',''),
@@ -59,3 +60,23 @@ STORAGES = {
 }
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Public base URL used inside QR codes and e-mails, e.g. https://itams-web-production.up.railway.app
+# Leave empty to use the address of the current request.
+SITE_URL = os.getenv('SITE_URL', '').strip().rstrip('/')
+
+# --- E-mail (warranty alerts) ---
+# Set EMAIL_HOST to enable real sending; without it e-mails are printed to the log instead.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False').lower() == 'true'
+EMAIL_TIMEOUT = 20
+EMAIL_BACKEND = ('django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+                 else 'django.core.mail.backends.console.EmailBackend')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'itams@localhost')
+# Comma-separated recipients for warranty alerts; empty = e-mail address of every admin user.
+WARRANTY_ALERT_RECIPIENTS = [e.strip() for e in os.getenv('WARRANTY_ALERT_RECIPIENTS', '').split(',') if e.strip()]
+WARRANTY_ALERT_DAYS = int(os.getenv('WARRANTY_ALERT_DAYS', '30'))
