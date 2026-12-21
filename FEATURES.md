@@ -15,6 +15,7 @@ Open **Reports**. Filters: from / to date (assignments, service records, damage 
 
 * **Excel (all)** / **PDF (all)** download everything with the current filters; the small icons on each table download just that table.
 * Excel files have one sheet per table, real numbers and dates, filters and frozen headers. Text is always stored as text, so a name such as `=1+1` cannot run as a formula.
+* Both files are A4: the PDF is upright A4 (the 11-column asset register uses sideways A4 pages so it stays readable), and every Excel sheet is set up to print on A4 with all columns on one page width and the header row repeated.
 * PDF uses a standard Latin font: characters outside Latin scripts (for example Bengali) will not display in the PDF. They are fine on screen and in Excel.
 
 ## 4. Warranty e-mail alerts

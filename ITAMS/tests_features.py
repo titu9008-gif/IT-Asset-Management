@@ -238,6 +238,30 @@ class ReportTests(ITAMSBase):
         Asset.objects.filter(pk=self.switch.pk).update(status='Retired')
         self.assertEqual(list(warranty_assets(today - timedelta(days=100), today + timedelta(days=1))), [])
 
+    def media_boxes(self, pdf):
+        import re
+        return {(round(float(a)), round(float(b))) for a, b in re.findall(rb'/MediaBox \[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]', pdf)}
+
+    def test_pdf_pages_are_a4(self):
+        A4_UPRIGHT, A4_SIDEWAYS = (595, 842), (842, 595)
+        boxes = self.media_boxes(self.client.get(reverse('ITAMS:reports_export', args=['pdf'])).content)
+        self.assertTrue(boxes <= {A4_UPRIGHT, A4_SIDEWAYS}, boxes)
+        self.assertIn(A4_UPRIGHT, boxes)      # the report itself is upright A4
+        self.assertIn(A4_SIDEWAYS, boxes)     # the 11-column asset register is on sideways A4
+        narrow = self.client.get(reverse('ITAMS:reports_export', args=['pdf']) + '?section=status').content
+        self.assertEqual(self.media_boxes(narrow), {A4_UPRIGHT})
+        wide = self.client.get(reverse('ITAMS:reports_export', args=['pdf']) + '?section=register').content
+        self.assertEqual(self.media_boxes(wide), {A4_SIDEWAYS})
+
+    def test_excel_is_a4_and_fits_page_width(self):
+        wb = load_workbook(io.BytesIO(self.client.get(reverse('ITAMS:reports_export', args=['xlsx'])).content))
+        for ws in wb.worksheets:
+            self.assertEqual(ws.page_setup.paperSize, 9, ws.title)  # 9 = A4
+            self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
+            self.assertEqual(ws.page_setup.fitToWidth, 1)
+            self.assertEqual(ws.page_setup.orientation, 'landscape' if ws.max_column >= 9 else 'portrait', ws.title)
+        self.assertEqual(wb['Asset register'].print_title_rows, '$1:$1')
+
 
 class WarrantyAlertTests(ITAMSBase):
     def setUp(self):
@@ -302,3 +326,4 @@ class WarrantyAlertTests(ITAMSBase):
     def test_delivery_failure_fails_loudly(self):
         with self.assertRaises(CommandError):
             self.run_cmd()
+
