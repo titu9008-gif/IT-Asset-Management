@@ -66,20 +66,44 @@ def module_list(request,slug):
   for f in SEARCH[slug]: filters |= Q(**{f+'__icontains':search})
   qs=qs.filter(filters)
  return render(request,'ITAMS/module_list.html',{'slug':slug,'title':title,'objects':qs,'fields':FIELDS[slug],'labels':LABELS[slug],'search':search})
+def _collect_photos(request,existing=0):
+ """Read and validate pictures from the form (field name 'photos'). Returns (list of (filename,jpeg bytes),list of error texts)."""
+ files=request.FILES.getlist('photos'); photos=[]; errors=[]
+ if len(files)>MAX_PHOTOS_PER_REPORT-existing:
+  errors.append(f'You can attach at most {MAX_PHOTOS_PER_REPORT} photos to a report ({existing} already attached, {len(files)} chosen).'); return photos,errors
+ for f in files:
+  try: photos.append((f.name[:150],process_photo(f)))
+  except PhotoError as e: errors.append(str(e))
+ return photos,errors
+def _save_with_photos(request,form,slug,existing=0):
+ """Validate photos first, then save the record and its photos together. Returns True on success; otherwise errors are on the form."""
+ photos,errors=_collect_photos(request,existing) if slug=='damages' else ([],[])
+ for e in errors: form.add_error(None,e)
+ if errors: return False
+ try:
+  with transaction.atomic():
+   obj=form.save()
+   for name,data in photos: DamagePhoto.objects.create(damage=obj,image=data,filename=name,uploaded_by=request.user.get_username())
+ except Exception as e: form.add_error(None,str(e)); return False
+ return len(photos)
+def _form_context(form,title,slug,damage=None):
+ return {'form':form,'title':title,'cancel_url':'ITAMS:module_list','slug':slug,'photos_enabled':slug=='damages','max_photos':MAX_PHOTOS_PER_REPORT,'photo_count':damage.photos.count() if damage else 0}
 @admin_required
 def module_create(request,slug):
  model,Form,title,key,single=get_module(slug); form=Form(request.POST or None)
  if request.method=='POST' and form.is_valid():
-  try: form.save(); messages.success(request,f'{single} created successfully.'); return redirect('ITAMS:module_list',slug=slug)
-  except Exception as e: form.add_error(None,str(e))
- return render(request,'ITAMS/form.html',{'form':form,'title':'Add '+single,'cancel_url':'ITAMS:module_list','slug':slug})
+  ok=_save_with_photos(request,form,slug)
+  if ok is not False:
+   messages.success(request,f'{single} created successfully'+(f' with {ok} photo{"s" if ok!=1 else ""}.' if ok else '.')); return redirect('ITAMS:module_list',slug=slug)
+ return render(request,'ITAMS/form.html',_form_context(form,'Add '+single,slug))
 @admin_required
 def module_update(request,slug,pk):
  model,Form,title,key,single=get_module(slug); obj=get_object_or_404(model,pk=pk); form=Form(request.POST or None,instance=obj)
  if request.method=='POST' and form.is_valid():
-  try: form.save(); messages.success(request,f'{single} updated successfully.'); return redirect('ITAMS:module_list',slug=slug)
-  except Exception as e: form.add_error(None,str(e))
- return render(request,'ITAMS/form.html',{'form':form,'title':'Edit '+single,'cancel_url':'ITAMS:module_list','slug':slug})
+  ok=_save_with_photos(request,form,slug,obj.photos.count() if slug=='damages' else 0)
+  if ok is not False:
+   messages.success(request,f'{single} updated successfully'+(f' and {ok} photo{"s" if ok!=1 else ""} added.' if ok else '.')); return redirect('ITAMS:module_list',slug=slug)
+ return render(request,'ITAMS/form.html',_form_context(form,'Edit '+single,slug,obj if slug=='damages' else None))
 @admin_required
 @require_POST
 def module_delete(request,slug,pk):
