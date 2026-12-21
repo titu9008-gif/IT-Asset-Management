@@ -128,3 +128,58 @@ class SeedMoreDataTests(ITAMSBase):
         try: self.run_seed('--if-env')
         finally: os.environ.pop('SEED_MORE_DATA', None)
         self.assertGreater(Asset.objects.count(), n)
+
+
+class PhotosOnFormTests(ITAMSBase):
+    def post(self, files, **extra):
+        data = {'asset': self.laptop.pk, 'reported_date': '2026-12-01', 'reported_by': 'Me', 'description': 'cracked screen', 'resolution': '', 'status': 'Reported', 'photos': files}
+        data.update(extra)
+        return self.client.post(reverse('ITAMS:module_create', args=['damages']), data, follow=True)
+
+    def test_form_has_photo_input(self):
+        html = self.client.get(reverse('ITAMS:module_create', args=['damages'])).content.decode()
+        self.assertIn('name="photos"', html); self.assertIn('multipart/form-data', html)
+        self.assertNotIn('name="photos"', self.client.get(reverse('ITAMS:module_create', args=['categories'])).content.decode())
+
+    def test_create_report_with_photos_in_one_step(self):
+        r = self.post([img_file('a.png'), img_file('b.png')])
+        d = AssetDamage.objects.get(description='cracked screen')
+        self.assertEqual(d.photos.count(), 2)
+        self.assertContains(r, 'created successfully with 2 photos')
+        self.assertEqual(d.photos.first().uploaded_by, 'admin')
+
+    def test_create_report_without_photos_still_works(self):
+        r = self.post([])
+        self.assertEqual(AssetDamage.objects.get(description='cracked screen').photos.count(), 0)
+        self.assertContains(r, 'created successfully.')
+
+    def test_bad_file_blocks_the_whole_save(self):
+        bad = SimpleUploadedFile('x.txt', b'not a picture', content_type='text/plain')
+        r = self.post([img_file('ok.png'), bad])
+        self.assertFalse(AssetDamage.objects.filter(description='cracked screen').exists())
+        self.assertEqual(DamagePhoto.objects.count(), 0)
+        self.assertContains(r, 'not a readable picture')
+
+    def test_too_many_photos(self):
+        r = self.post([img_file(f'{i}.png') for i in range(MAX_PHOTOS_PER_REPORT + 1)])
+        self.assertFalse(AssetDamage.objects.filter(description='cracked screen').exists())
+        self.assertContains(r, 'at most')
+
+    def test_invalid_form_saves_nothing(self):
+        r = self.post([img_file('a.png')], description='')
+        self.assertEqual(DamagePhoto.objects.count(), 0); self.assertEqual(r.status_code, 200)
+
+    def test_edit_adds_photos_up_to_limit(self):
+        d = AssetDamage.objects.create(asset=self.laptop, description='old')
+        for i in range(MAX_PHOTOS_PER_REPORT - 1): DamagePhoto.objects.create(damage=d, image=b'x')
+        url = reverse('ITAMS:module_update', args=['damages', d.pk])
+        data = {'asset': self.laptop.pk, 'reported_date': '2026-12-01', 'description': 'old', 'status': 'Reported', 'reported_by': '', 'resolution': ''}
+        self.client.post(url, {**data, 'photos': [img_file('a.png'), img_file('b.png')]})
+        self.assertEqual(d.photos.count(), MAX_PHOTOS_PER_REPORT - 1)  # 2 more would exceed the limit: rejected
+        self.client.post(url, {**data, 'photos': [img_file('a.png')]})
+        self.assertEqual(d.photos.count(), MAX_PHOTOS_PER_REPORT)
+
+    def test_read_only_user_cannot_use_it(self):
+        User.objects.create_user('viewer', 'v@x.com', 'pw'); self.client.login(username='viewer', password='pw')
+        self.post([img_file('a.png')])
+        self.assertEqual(DamagePhoto.objects.count(), 0); self.assertFalse(AssetDamage.objects.filter(description='cracked screen').exists())
