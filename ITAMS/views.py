@@ -12,7 +12,8 @@ from .reports import parse_filters,build_report
 from .exports import build_xlsx,build_pdf
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
-from .models import Department,Employee,AssetCategory,Asset,AssetAssignment,AssetService,AssetDamage
+from .models import Department,Employee,AssetCategory,Asset,AssetAssignment,AssetService,AssetDamage,DamagePhoto
+from .images import process_photo,PhotoError,MAX_PHOTOS_PER_REPORT
 from .permissions import admin_required
 from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,AssignmentForm,ServiceForm,DamageForm
 
@@ -142,3 +143,35 @@ def asset_labels(request):
   qs=qs.filter(filters)
  labels=[{'asset':a,'qr':_qr(request,a).svg_data_uri(scale=4,border=1)} for a in qs]
  return render(request,'ITAMS/asset_labels.html',{'labels':labels})
+
+# ---------- Damage report photo proof ----------
+@login_required
+def damage_detail(request,pk):
+ damage=get_object_or_404(AssetDamage.objects.select_related('asset'),pk=pk)
+ return render(request,'ITAMS/damage_detail.html',{'damage':damage,'photos':damage.photos.only('photo_id','filename','created_at','uploaded_by'),'max_photos':MAX_PHOTOS_PER_REPORT})
+@admin_required
+@require_POST
+def damage_photo_upload(request,pk):
+ damage=get_object_or_404(AssetDamage,pk=pk); files=request.FILES.getlist('photos')
+ if not files: messages.error(request,'Choose at least one picture first.'); return redirect('ITAMS:damage_detail',pk=pk)
+ room=MAX_PHOTOS_PER_REPORT-damage.photos.count()
+ if room<=0: messages.error(request,f'This report already has the maximum of {MAX_PHOTOS_PER_REPORT} photos.'); return redirect('ITAMS:damage_detail',pk=pk)
+ added=0
+ for f in files[:room]:
+  try: data=process_photo(f)
+  except PhotoError as e: messages.error(request,str(e)); continue
+  DamagePhoto.objects.create(damage=damage,image=data,filename=f.name[:150],uploaded_by=request.user.get_username()); added+=1
+ if len(files)>room: messages.warning(request,f'Only {room} more photo(s) fit on this report; the rest were skipped.')
+ if added: messages.success(request,f'{added} photo{"s" if added!=1 else ""} added.')
+ return redirect('ITAMS:damage_detail',pk=pk)
+@login_required
+def damage_photo(request,pk,photo_pk):
+ photo=get_object_or_404(DamagePhoto,pk=photo_pk,damage_id=pk)
+ resp=HttpResponse(bytes(photo.image),content_type='image/jpeg')
+ resp['X-Content-Type-Options']='nosniff'; resp['Cache-Control']='private, max-age=3600'
+ return resp
+@admin_required
+@require_POST
+def damage_photo_delete(request,pk,photo_pk):
+ get_object_or_404(DamagePhoto,pk=photo_pk,damage_id=pk).delete(); messages.success(request,'Photo removed.')
+ return redirect('ITAMS:damage_detail',pk=pk)

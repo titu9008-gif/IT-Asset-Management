@@ -136,3 +136,18 @@ class AssetDamage(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     class Meta: db_table='asset_damages'; ordering=['-reported_date']; managed=False
     def __str__(self): return f'Damage: {self.asset} ({self.status})'
+
+
+class DamagePhoto(models.Model):
+    """Photo proof attached to a damage report. The (resized) image is stored in the database so it
+    survives redeploys without needing a separate file volume."""
+    photo_id=models.AutoField(primary_key=True)
+    # db_constraint=False: asset_damages is created by the SQL import, not by migrations.
+    damage=models.ForeignKey(AssetDamage,on_delete=models.CASCADE,related_name='photos',db_constraint=False)
+    image=models.BinaryField(editable=False)
+    content_type=models.CharField(max_length=40,default='image/jpeg')
+    filename=models.CharField(max_length=150,blank=True)
+    uploaded_by=models.CharField(max_length=150,blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta: db_table='damage_photos'; ordering=['created_at','photo_id']
+    def __str__(self): return f'Photo {self.photo_id} for damage {self.damage_id}'
