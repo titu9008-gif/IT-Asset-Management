@@ -6,7 +6,7 @@ the template filter `cell` or by the exporters.
 """
 from dataclasses import dataclass, field
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Count, Max, Prefetch, Q, Sum
 from django.utils import timezone
@@ -30,6 +30,11 @@ class Section:
     badges: set = field(default_factory=set)   # column indexes rendered as coloured status pills
     note: str = ''
     totals: list = None                        # optional totals row, same length as headers
+
+
+def _money0(value):
+    """Whole-number money for the headline cards (tables keep the exact decimals)."""
+    return f'{value.quantize(Decimal(1), rounding=ROUND_HALF_UP):,}'
 
 
 def _row(cells, css=''):
@@ -211,13 +216,13 @@ def build_report(f):
 
     kpis = [
         {'label': 'Assets', 'value': total_assets, 'icon': 'laptop', 'tone': 'g3'},
-        {'label': 'Purchase value', 'value': f'{total_cost:,.2f}', 'icon': 'cash-coin', 'tone': 'g2'},
+        {'label': 'Purchase value', 'value': _money0(total_cost), 'icon': 'cash-coin', 'tone': 'g2'},
         {'label': 'Assigned now', 'value': len(asg), 'icon': 'person-check-fill', 'tone': 'g4'},
         {'label': 'Overdue returns', 'value': overdue_count, 'icon': 'alarm-fill', 'tone': 'g1'},
         {'label': 'Warranty ending in 30 days', 'value': expiring_30, 'icon': 'shield-exclamation', 'tone': 'g1'},
         {'label': 'Open services', 'value': open_service.count(), 'icon': 'wrench-adjustable', 'tone': 'g2'},
         {'label': 'Unresolved damage', 'value': open_damage.count(), 'icon': 'exclamation-triangle-fill', 'tone': 'g1'},
-        {'label': 'Service spend', 'value': f'{service_spend:,.2f}', 'icon': 'receipt', 'tone': 'g3'},
+        {'label': 'Service spend', 'value': _money0(service_spend), 'icon': 'receipt', 'tone': 'g3'},
     ]
     parts = []
     if d1 or d2:
