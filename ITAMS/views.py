@@ -8,7 +8,9 @@ from django.conf import settings
 from django.http import Http404,HttpResponse
 from django.urls import reverse
 from django.utils import timezone
-from .reports import parse_filters,build_report
+from datetime import timedelta
+from decimal import Decimal
+from .reports import parse_filters,build_report,warranty_assets,_money0
 from .exports import build_xlsx,build_pdf
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
@@ -19,9 +21,31 @@ from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,Assig
 
 @login_required
 def dashboard(request):
- context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':Asset.objects.count(),
- 'assigned':Asset.objects.filter(status='Assigned').count(),'available':Asset.objects.filter(status='Available').count(),
- 'service':Asset.objects.filter(status='Under Service').count(),'damaged':Asset.objects.filter(status='Damaged').count(),
+ today=timezone.localdate()
+ total=Asset.objects.count()
+ counts={s:Asset.objects.filter(status=s).count() for s in ['Available','Assigned','Under Service','Damaged','Retired']}
+ def share(n,of): return round(n*100/of) if of else 0
+ health=[{'label':l,'dot':d,'seg':sg,'n':counts[l],'pct':share(counts[l],total)} for l,d,sg in
+  [('Available','green','s-green'),('Assigned','blue','s-blue'),('Under Service','amber','s-amber'),('Damaged','red','s-red'),('Retired','slate','s-slate')]]
+ cats=list(Asset.objects.values('category__name').annotate(n=Count('asset_id')).order_by('-n','category__name')[:6])
+ top=cats[0]['n'] if cats else 1
+ for c in cats: c['pct']=share(c['n'],total); c['bar']=round(c['n']*100/top)
+ depts=list(AssetAssignment.objects.filter(status='Assigned').values('employee__department__name').annotate(n=Count('assignment_id')).order_by('-n','employee__department__name')[:6])
+ dtop=depts[0]['n'] if depts else 1
+ for d in depts: d['bar']=round(d['n']*100/dtop)
+ warranty=list(warranty_assets(today,today+timedelta(days=90))[:5])
+ for a in warranty: a.days_left=(a.w-today).days
+ spend=Asset.objects.aggregate(v=Sum('purchase_cost'))['v'] or 0
+ svc_spend=AssetService.objects.aggregate(v=Sum('cost'))['v'] or 0
+ context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':total,
+ 'assigned':counts['Assigned'],'available':counts['Available'],'service':counts['Under Service'],'damaged':counts['Damaged'],'retired':counts['Retired'],
+ 'health':health,'categories':cats,'dept_usage':depts,
+ 'purchase_value':_money0(Decimal(spend)),'service_spend':_money0(Decimal(svc_spend)),
+ 'warranty_30':warranty_assets(today,today+timedelta(days=30)).count(),'warranty_soon':warranty,
+ 'open_damage_count':AssetDamage.objects.exclude(status='Resolved').count(),
+ 'open_service_count':AssetService.objects.filter(status__in=['Open','In Progress']).count(),
+ 'open_damages':AssetDamage.objects.exclude(status='Resolved').select_related('asset').annotate(photo_count=Count('photos')).order_by('-reported_date','-damage_id')[:5],
+ 'open_services':AssetService.objects.filter(status__in=['Open','In Progress']).select_related('asset').order_by('service_date')[:5],
  'recent_assets':Asset.objects.select_related('category').order_by('-created_at')[:6],
  'recent_assignments':AssetAssignment.objects.select_related('asset','employee').order_by('-created_at')[:5]}
  return render(request,'ITAMS/dashboard.html',context)
