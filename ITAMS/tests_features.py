@@ -143,11 +143,11 @@ class ReportTests(ITAMSBase):
         data, s = self.sections()
         kpi = {k['label']: k['value'] for k in data['kpis']}
         self.assertEqual(kpi['Assets'], 2)
-        self.assertEqual(kpi['Purchase value'], '1,500.50')
+        self.assertEqual(kpi['Purchase value'], '1,501')  # headline cards show whole numbers (1,500.50 rounds up)
         self.assertEqual(kpi['Overdue returns'], 1)
         self.assertEqual(kpi['Warranty ending in 30 days'], 1)
         self.assertEqual(kpi['Unresolved damage'], 1)
-        self.assertEqual(kpi['Service spend'], '50.00')
+        self.assertEqual(kpi['Service spend'], '50')
         status = {r['cells'][0]: r['cells'][1] for r in s['status'].rows}
         self.assertEqual(status['Assigned'] + status['Damaged'], 2)
         self.assertEqual(s['assignments'].rows[0]['cells'][-1], 'Overdue')

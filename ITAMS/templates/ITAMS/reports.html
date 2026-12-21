@@ -3,8 +3,8 @@
 <div class="page-heading">
  <div><span class="eyebrow">Insights</span><h1>Reports</h1><p>{{ filter_text }} · generated {{ generated|date:"Y-m-d H:i" }}</p></div>
  <div class="d-flex gap-2 flex-wrap">
-  <a class="btn btn-light" href="{% url 'ITAMS:reports_export' 'xlsx' %}?{{ query }}"><i class="bi bi-file-earmark-excel"></i> Excel (all)</a>
-  <a class="btn btn-accent" href="{% url 'ITAMS:reports_export' 'pdf' %}?{{ query }}"><i class="bi bi-file-earmark-pdf"></i> PDF (all)</a>
+  <a class="btn btn-light btn-export" href="{% url 'ITAMS:reports_export' 'xlsx' %}?{{ query }}"><i class="bi bi-file-earmark-excel-fill ico-excel"></i> Excel (all)</a>
+  <a class="btn btn-light btn-export" href="{% url 'ITAMS:reports_export' 'pdf' %}?{{ query }}"><i class="bi bi-file-earmark-pdf-fill ico-pdf"></i> PDF (all)</a>
  </div>
 </div>
 
@@ -27,7 +27,7 @@
 {% for s in sections %}
 <div class="panel mb-3" id="{{ s.key }}">
  <div class="panel-head"><div><h5>{{ s.title }}</h5>{% if s.note %}<p>{{ s.note }}</p>{% endif %}</div>
-  <div class="text-nowrap"><a class="icon-btn" title="Download this table as Excel" href="{% url 'ITAMS:reports_export' 'xlsx' %}?{{ query }}{% if query %}&{% endif %}section={{ s.key }}"><i class="bi bi-file-earmark-excel"></i></a><a class="icon-btn" title="Download this table as PDF" href="{% url 'ITAMS:reports_export' 'pdf' %}?{{ query }}{% if query %}&{% endif %}section={{ s.key }}"><i class="bi bi-file-earmark-pdf"></i></a></div></div>
+  <div class="text-nowrap"><a class="icon-btn export" title="Download this table as Excel" href="{% url 'ITAMS:reports_export' 'xlsx' %}?{{ query }}{% if query %}&{% endif %}section={{ s.key }}"><i class="bi bi-file-earmark-excel-fill ico-excel"></i></a><a class="icon-btn export" title="Download this table as PDF" href="{% url 'ITAMS:reports_export' 'pdf' %}?{{ query }}{% if query %}&{% endif %}section={{ s.key }}"><i class="bi bi-file-earmark-pdf-fill ico-pdf"></i></a></div></div>
  <div class="table-responsive"><table class="table align-middle">
   <thead><tr>{% for h in s.headers %}<th{% if forloop.counter0 in s.numeric %} class="num"{% endif %}>{{ h }}</th>{% endfor %}</tr></thead>
   <tbody>
