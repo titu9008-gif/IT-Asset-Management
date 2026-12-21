@@ -152,9 +152,13 @@ class ReportTests(ITAMSBase):
         self.assertEqual(sum(h['n'] for h in c['health']), 2)
         self.assertEqual(sum(x['n'] for x in c['categories']), 2)
         self.assertEqual(c['dept_usage'][0]['n'], 1)
-        for title in ['Assets by Category', 'Warranty Ending Soon', 'Open Damage Reports', 'Services In Progress',
-                      'Assigned Assets by Department', 'Purchase Value']:
+        for title in ['Asset health', 'Assets by category', 'Warranty countdown', "Today's priorities",
+                      'Assets in use by department', 'Purchase value', 'Service spend']:
             self.assertContains(r, title)
+        for slug in ['damages', 'services']:  # priority boxes link to the lists they summarise
+            self.assertContains(r, reverse('ITAMS:module_list', args=[slug]))
+        self.assertContains(r, reverse('ITAMS:reports'))
+        self.assertEqual(c['attention'], 1)  # one damaged asset, nothing under service
 
     def test_action_buttons_are_colour_coded(self):
         r = self.client.get(reverse('ITAMS:module_list', args=['assets']))
