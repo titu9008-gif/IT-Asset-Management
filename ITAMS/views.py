@@ -22,19 +22,14 @@ from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,Assig
 @login_required
 def dashboard(request):
  today=timezone.localdate()
- hour=timezone.localtime().hour
- greeting='Good morning' if hour<12 else 'Good afternoon' if hour<17 else 'Good evening'
  total=Asset.objects.count()
  counts={s:Asset.objects.filter(status=s).count() for s in ['Available','Assigned','Under Service','Damaged','Retired']}
  def share(n,of): return round(n*100/of) if of else 0
- health=[];cum=0.0
- for label,dot,color in [('Available','green','#34d399'),('Assigned','blue','#818cf8'),('Under Service','amber','#fbbf24'),('Damaged','red','#f87171'),('Retired','slate','#94a3b8')]:
-  n=counts[label]; frac=(n*100/total) if total else 0
-  health.append({'label':label,'n':n,'pct':share(n,total),'color':color,'dash':f'{frac:.2f}','gap':f'{100-frac:.2f}','offset':f'{-cum:.2f}'}); cum+=frac
- palette=['linear-gradient(135deg,#6366f1,#8b5cf6)','#0ea5e9','#14b8a6','#f59e0b','#ec4899','#64748b']
- top=list(Asset.objects.values('category__name').annotate(n=Count('asset_id')).order_by('-n','category__name')[:6])
- for i,c in enumerate(top): c['color']=palette[i]
- other=total-sum(c['n'] for c in top)
+ colors={'Available':'#10b981','Assigned':'#6366f1','Under Service':'#f59e0b','Damaged':'#ef4444','Retired':'#94a3b8'}
+ health=[{'label':l,'n':n,'pct':share(n,total),'color':colors[l]} for l,n in counts.items()]
+ cats=list(Asset.objects.values('category__name').annotate(n=Count('asset_id')).order_by('-n','category__name')[:6])
+ ctop=cats[0]['n'] if cats else 1
+ for c in cats: c['bar']=round(c['n']*100/ctop)
  depts=list(AssetAssignment.objects.filter(status='Assigned').values('employee__department__name').annotate(n=Count('assignment_id')).order_by('-n','employee__department__name')[:6])
  dtop=depts[0]['n'] if depts else 1
  for d in depts: d['bar']=round(d['n']*100/dtop)
@@ -42,14 +37,16 @@ def dashboard(request):
  for a in warranty: a.days_left=(a.w-today).days
  spend=Asset.objects.aggregate(v=Sum('purchase_cost'))['v'] or 0
  svc_spend=AssetService.objects.aggregate(v=Sum('cost'))['v'] or 0
- open_damage=AssetDamage.objects.exclude(status='Resolved').count()
- open_service=AssetService.objects.filter(status__in=['Open','In Progress']).count()
- context={'greeting':greeting,'today':today,'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':total,
- 'assigned':counts['Assigned'],'in_use_pct':share(counts['Assigned'],total),'attention':counts['Damaged']+counts['Under Service'],
- 'health':health,'categories':top,'other_categories':other,'dept_usage':depts,
+ context={'today':today,'assets':total,'departments':Department.objects.count(),'employees':Employee.objects.count(),
+ 'assigned':counts['Assigned'],'available':counts['Available'],'attention':counts['Damaged']+counts['Under Service'],
+ 'in_use_pct':share(counts['Assigned'],total),
+ 'health':health,'categories':cats,'dept_usage':depts,
  'purchase_value':_money0(Decimal(spend)),'service_spend':_money0(Decimal(svc_spend)),'service_records':AssetService.objects.count(),
  'warranty_30':warranty_assets(today,today+timedelta(days=30)).count(),'warranty_soon':warranty,
- 'open_damage_count':open_damage,'open_service_count':open_service}
+ 'open_damage_count':AssetDamage.objects.exclude(status='Resolved').count(),
+ 'open_service_count':AssetService.objects.filter(status__in=['Open','In Progress']).count(),
+ 'recent_assets':Asset.objects.select_related('category').order_by('-created_at','-asset_id')[:6],
+ 'recent_assignments':AssetAssignment.objects.select_related('asset','employee').order_by('-created_at','-assignment_id')[:5]}
  return render(request,'ITAMS/dashboard.html',context)
 
 # slug: (model, form, plural title, primary key name, singular title)

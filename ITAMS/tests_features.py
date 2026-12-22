@@ -145,6 +145,7 @@ class ReportTests(ITAMSBase):
         c = r.context
         self.assertEqual(c['purchase_value'], '1,501')
         self.assertEqual(c['service_spend'], '50')
+        self.assertEqual([a.pk for a in c['recent_assets']][0], max(self.laptop.pk, self.switch.pk))
         self.assertEqual(c['warranty_30'], 1)
         self.assertEqual(c['open_damage_count'], 1)
         self.assertEqual([a.pk for a in c['warranty_soon']], [self.laptop.pk])
@@ -152,8 +153,8 @@ class ReportTests(ITAMSBase):
         self.assertEqual(sum(h['n'] for h in c['health']), 2)
         self.assertEqual(sum(x['n'] for x in c['categories']), 2)
         self.assertEqual(c['dept_usage'][0]['n'], 1)
-        for title in ['Asset health', 'Assets by category', 'Warranty countdown', "Today's priorities",
-                      'Assets in use by department', 'Purchase value', 'Service spend']:
+        for title in ['Needs attention', 'Warranty ending soon', 'Recently added assets', 'Asset status', 'By category',
+                      'In use by department', 'Recent assignments', 'Purchase value', 'Service spend']:
             self.assertContains(r, title)
         for slug in ['damages', 'services']:  # priority boxes link to the lists they summarise
             self.assertContains(r, reverse('ITAMS:module_list', args=[slug]))
