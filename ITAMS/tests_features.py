@@ -139,6 +139,11 @@ class ReportTests(ITAMSBase):
                       'Service spend by vendor', 'Warranty tracker', 'Damage reports', 'Asset register']:
             self.assertContains(r, title)
 
+    def test_action_buttons_are_colour_coded(self):
+        r = self.client.get(reverse('ITAMS:module_list', args=['assets']))
+        for cls in ['icon-btn view', 'icon-btn edit', 'icon-btn danger']:
+            self.assertContains(r, cls)
+
     def test_numbers(self):
         data, s = self.sections()
         kpi = {k['label']: k['value'] for k in data['kpis']}
