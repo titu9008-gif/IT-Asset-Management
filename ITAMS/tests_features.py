@@ -135,7 +135,7 @@ class ReportTests(ITAMSBase):
     def test_dashboard_shows_attention_warranty_and_totals(self):
         r = self.client.get(reverse('ITAMS:dashboard'))
         self.assertEqual(r.status_code, 200)
-        for text in ['Needs attention', 'Warranties ending soon', 'Asset status', 'Purchase value', 'Recent assignments']:
+        for text in ['Needs attention', 'Warranties ending soon', 'Asset status', 'Purchase Value', 'Recent assignments']:
             self.assertContains(r, text)
         self.assertContains(r, self.laptop.name)  # laptop has a warranty ending in 10 days
         self.assertEqual(r.context['purchase_value'], Decimal('1500.50'))
