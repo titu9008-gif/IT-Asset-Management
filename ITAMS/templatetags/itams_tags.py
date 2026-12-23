@@ -1,5 +1,6 @@
 from django import template
-from ITAMS.reports import format_cell
+from decimal import Decimal,InvalidOperation,ROUND_HALF_UP
+from ITAMS.reports import format_cell,CURRENCY
 register=template.Library()
 @register.filter
 def lookup(obj,field):
@@ -19,3 +20,11 @@ def badge(value):
 @register.filter
 def cell(value):
  return format_cell(value)
+
+@register.filter
+def taka(value,places=0):
+ """Money with the taka sign and thousands separators, e.g. ৳1,686,000 (places=2 for ৳1,234.50)."""
+ try: d=Decimal(str(value))
+ except (InvalidOperation,ValueError,TypeError): return value
+ d=d.quantize(Decimal(1).scaleb(-int(places)),rounding=ROUND_HALF_UP)  # same rounding as the Reports page
+ return f'{CURRENCY}{d:,.{int(places)}f}'

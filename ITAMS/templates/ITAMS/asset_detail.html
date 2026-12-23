@@ -14,7 +14,7 @@
    <div><dt>Category</dt><dd>{{ asset.category }}</dd></div>
    <div><dt>Serial number</dt><dd>{{ asset.serial_number|default:'—' }}</dd></div>
    <div><dt>Purchase date</dt><dd>{{ asset.purchase_date }}</dd></div>
-   <div><dt>Purchase cost</dt><dd>{{ asset.purchase_cost }}</dd></div>
+   <div><dt>Purchase cost</dt><dd>{{ asset.purchase_cost|taka:2 }}</dd></div>
    <div><dt>Department</dt><dd>{{ asset.department|default:'—' }}</dd></div>
    <div><dt>Location</dt><dd>{{ asset.location|default:'—' }}</dd></div>
    <div><dt>Assigned to</dt><dd>{% if current %}{{ current.employee }} <small class="text-muted">since {{ current.assigned_date }}</small>{% else %}—{% endif %}</dd></div>

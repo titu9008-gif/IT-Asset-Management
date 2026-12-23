@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum,Count,Q
+from django.db.models import Sum,Count,Q,Max
+from django.db.models.functions import ExtractYear
 from django.db import transaction
 import io,re
 import segno
@@ -8,7 +9,9 @@ from django.conf import settings
 from django.http import Http404,HttpResponse
 from django.urls import reverse
 from django.utils import timezone
-from .reports import parse_filters,build_report
+from datetime import timedelta
+from decimal import Decimal
+from .reports import parse_filters,build_report,warranty_assets
 from .exports import build_xlsx,build_pdf
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
@@ -17,13 +20,47 @@ from .images import process_photo,PhotoError,MAX_PHOTOS_PER_REPORT
 from .permissions import admin_required
 from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,AssignmentForm,ServiceForm,DamageForm
 
+def _pct(rows,key):
+ """Add a 0-100 `pct` to each row, relative to the biggest value of `key`."""
+ top=max([r[key] for r in rows] or [0]) or 1
+ for r in rows: r['pct']=round(r[key]*100/top)
+ return rows
+
+def _dashboard_details(today):
+ """Extra, real-data panels for the dashboard (categories, purchase years, departments, open jobs)."""
+ cats=_pct(list(Asset.objects.values('category__name').annotate(n=Count('asset_id'),v=Sum('purchase_cost')).order_by('-n','category__name')[:6]),'n')
+ years=_pct(list(Asset.objects.annotate(y=ExtractYear('purchase_date')).values('y').annotate(n=Count('asset_id'),v=Sum('purchase_cost')).order_by('-y')[:6]),'n')[::-1]
+ depts=_pct(list(Department.objects.annotate(emp=Count('employees',distinct=True),
+   held=Count('employees__asset_assignments',filter=Q(employees__asset_assignments__status='Assigned'),distinct=True)).filter(emp__gt=0).order_by('-emp','name').values('name','emp','held')[:6]),'emp')
+ open_services=AssetService.objects.filter(status__in=['Open','In Progress'])
+ open_damages=AssetDamage.objects.exclude(status='Resolved')
+ return {'categories':cats,'years':years,'dept_rows':depts,
+  'open_services':open_services.select_related('asset').order_by('service_date')[:4],'open_services_count':open_services.count(),
+  'open_damages':open_damages.select_related('asset').annotate(photo_count=Count('photos')).order_by('-reported_date','-damage_id')[:4],'open_damages_count':open_damages.count(),
+  'overdue_count':AssetAssignment.objects.filter(status='Assigned',expected_return_date__lt=today).count(),
+  'expired_warranties':Asset.objects.exclude(status='Retired').annotate(w=Max('services__warranty_until')).filter(w__lt=today).count()}
+
 @login_required
 def dashboard(request):
- context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':Asset.objects.count(),
- 'assigned':Asset.objects.filter(status='Assigned').count(),'available':Asset.objects.filter(status='Available').count(),
- 'service':Asset.objects.filter(status='Under Service').count(),'damaged':Asset.objects.filter(status='Damaged').count(),
- 'recent_assets':Asset.objects.select_related('category').order_by('-created_at')[:6],
+ today=timezone.localdate()
+ counts={r['status']:r['n'] for r in Asset.objects.values('status').annotate(n=Count('asset_id'))}
+ total=sum(counts.values())
+ statuses=[(n,counts.get(n,0),c) for n,c in [('Available','green'),('Assigned','blue'),('Under Service','amber'),('Damaged','red'),('Retired','slate')]]
+ warranties=[]
+ for a in warranty_assets(today,today+timedelta(days=90))[:4]:
+  a.days_left=(a.w-today).days; warranties.append(a)
+ context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':total,
+ 'assigned':counts.get('Assigned',0),'available':counts.get('Available',0),
+ 'service':counts.get('Under Service',0),'damaged':counts.get('Damaged',0),
+ 'attention':counts.get('Under Service',0)+counts.get('Damaged',0),
+ 'statuses':statuses,'today':today,
+ 'purchase_value':Asset.objects.aggregate(t=Sum('purchase_cost'))['t'] or Decimal('0'),
+ 'service_spend':AssetService.objects.aggregate(t=Sum('cost'))['t'] or Decimal('0'),
+ 'attention_assets':Asset.objects.filter(status__in=['Damaged','Under Service']).select_related('category').order_by('-updated_at')[:5],
+ 'warranties':warranties,
+ 'recent_assets':Asset.objects.select_related('category').order_by('-created_at')[:5],
  'recent_assignments':AssetAssignment.objects.select_related('asset','employee').order_by('-created_at')[:5]}
+ context.update(_dashboard_details(today))
  return render(request,'ITAMS/dashboard.html',context)
 
 # slug: (model, form, plural title, primary key name, singular title)
