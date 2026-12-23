@@ -1,13 +1,12 @@
 {% extends 'ITAMS/base.html' %}{% load itams_tags %}{% block title %}Dashboard · ITAMS{% endblock %}{% block content %}
-<div class="dh"><div><h1>Dashboard</h1><p>{{ today|date:"l, j F Y" }} · Welcome back, {{ request.user.username }}</p></div>
- <div class="dh-actions"><a class="btn btn-light" href="{% url 'ITAMS:reports' %}"><i class="bi bi-bar-chart-line"></i> Reports</a>{% if is_admin %}<a class="btn btn-light" href="{% url 'ITAMS:module_create' 'assignments' %}"><i class="bi bi-arrow-left-right"></i> Assign</a><a class="btn btn-accent" href="{% url 'ITAMS:module_create' 'assets' %}"><i class="bi bi-plus-lg"></i> Add Asset</a>{% endif %}</div></div>
-
-<div class="dstats">
- <a href="{% url 'ITAMS:module_list' 'assets' %}"><span>Total assets</span><b>{{ assets }}</b><small>{{ departments }} departments</small></a>
- <a href="{% url 'ITAMS:module_list' 'assignments' %}"><span>Assigned</span><b>{{ assigned }}</b><small>{{ employees }} employees</small></a>
- <a href="{% url 'ITAMS:module_list' 'assets' %}?q=Available"><span>Available</span><b>{{ available }}</b><small>ready to assign</small></a>
- <a href="#attention"><span>Need attention</span><b class="{% if attention %}t-red{% endif %}">{{ attention }}</b><small>{{ damaged }} damaged · {{ service }} in service</small></a>
- <a href="{% url 'ITAMS:reports' %}"><span>Purchase value</span><b>{{ purchase_value|floatformat:"0g" }}</b><small>service spend {{ service_spend|floatformat:"0g" }}</small></a>
+<section class="hero"><div><span class="eyebrow">Overview</span><h1>Welcome back, {{ request.user.username }} 👋</h1><p>{{ today|date:"l, j F Y" }} · {% if attention %}{{ attention }} asset{{ attention|pluralize }} need{{ attention|pluralize:"s," }} attention{% else %}everything looks good{% endif %}{% if warranties %} · {{ warranties|length }} warrant{{ warranties|length|pluralize:"y,ies" }} ending soon{% endif %}.</p></div>
+ <div class="hero-actions"><a class="btn btn-light" href="{% url 'ITAMS:reports' %}"><i class="bi bi-bar-chart-line"></i> Reports</a>{% if is_admin %}<a class="btn btn-light" href="{% url 'ITAMS:module_create' 'assignments' %}"><i class="bi bi-arrow-left-right"></i> Assign</a><a class="btn btn-accent" href="{% url 'ITAMS:module_create' 'assets' %}"><i class="bi bi-plus-lg"></i> Add Asset</a>{% endif %}</div></section>
+<div class="row g-3 mb-4 dcards">
+ <div class="col-6 col-xl"><a class="stat-card" href="{% url 'ITAMS:module_list' 'assets' %}"><span class="ico g1"><i class="bi bi-laptop"></i></span><div><small>Total Assets</small><strong>{{ assets }}</strong><em>{{ departments }} departments</em></div></a></div>
+ <div class="col-6 col-xl"><a class="stat-card" href="{% url 'ITAMS:module_list' 'assignments' %}"><span class="ico g2"><i class="bi bi-person-check-fill"></i></span><div><small>Assigned</small><strong>{{ assigned }}</strong><em>{{ employees }} employees</em></div></a></div>
+ <div class="col-6 col-xl"><a class="stat-card" href="{% url 'ITAMS:module_list' 'assets' %}"><span class="ico g4"><i class="bi bi-check-circle-fill"></i></span><div><small>Available</small><strong>{{ available }}</strong><em>ready to assign</em></div></a></div>
+ <div class="col-6 col-xl"><a class="stat-card" href="#attention"><span class="ico g5"><i class="bi bi-exclamation-triangle-fill"></i></span><div><small>Attention</small><strong>{{ attention }}</strong><em>{{ damaged }} damaged · {{ service }} repair</em></div></a></div>
+ <div class="col-12 col-xl"><a class="stat-card" href="{% url 'ITAMS:reports' %}"><span class="ico g3"><i class="bi bi-cash-stack"></i></span><div><small>Purchase Value</small><strong>{{ purchase_value|floatformat:"0g" }}</strong><em>service spend {{ service_spend|floatformat:"0g" }}</em></div></a></div>
 </div>
 
 <div class="row g-3">

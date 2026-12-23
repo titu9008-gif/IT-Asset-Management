@@ -146,3 +146,7 @@ footer{padding:34px 0 6px;text-align:center;color:#94a3b8;font-size:12px}
 .empty i{margin-right:6px;color:#10b981}
 @media(max-width:1199px){.dstats{grid-template-columns:repeat(2,1fr)}.dstats a{border-bottom:1px solid var(--line)}}
 .status-dot.slate{background:#94a3b8}.s-slate{background:#94a3b8}
+.g5{background:linear-gradient(135deg,#f97316,#fb7185)}
+.dcards .stat-card{text-decoration:none;height:100%}.dcards .stat-card em{display:block;font-style:normal;color:var(--muted);font-size:12px;margin-top:2px}
+.dcards .stat-card strong{font-size:27px}
+.dcards .stat-card{padding:16px;gap:12px}.dcards .ico{width:46px;height:46px;font-size:20px}.dcards .stat-card em{white-space:nowrap}
