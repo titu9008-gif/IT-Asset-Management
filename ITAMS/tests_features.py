@@ -141,6 +141,15 @@ class ReportTests(ITAMSBase):
         self.assertEqual(r.context['purchase_value'], Decimal('1500.50'))
         self.assertEqual(r.context['warranties'][0].days_left, 10)
         self.assertEqual(r.context['attention'], r.context['damaged'] + r.context['service'])
+        # detail panels
+        for text in ['Assets by category', 'Purchases by year', 'Open service jobs', 'Open damage reports', 'Departments']:
+            self.assertContains(r, text)
+        self.assertEqual(r.context['open_damages_count'], 1)           # the bent switch
+        self.assertEqual(r.context['overdue_count'], 1)                # laptop assignment expected back 5 days ago
+        self.assertEqual(r.context['expired_warranties'], 1)           # the switch's warranty ended 20 days ago
+        self.assertEqual(sum(c['n'] for c in r.context['categories']), 2)
+        self.assertEqual(sum(y['n'] for y in r.context['years']), 2)
+        self.assertTrue(all(0 <= c['pct'] <= 100 for c in r.context['categories']))
 
     def test_page_renders_with_all_sections(self):
         r = self.client.get(reverse('ITAMS:reports'))

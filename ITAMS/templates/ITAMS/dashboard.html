@@ -9,12 +9,27 @@
  <div class="col-12 col-xl"><a class="stat-card" href="{% url 'ITAMS:reports' %}"><span class="ico g3"><i class="bi bi-cash-stack"></i></span><div><small>Purchase Value</small><strong>{{ purchase_value|floatformat:"0g" }}</strong><em>service spend {{ service_spend|floatformat:"0g" }}</em></div></a></div>
 </div>
 
+<div class="mini-row">
+ <a href="{% url 'ITAMS:module_list' 'damages' %}"><i class="bi bi-camera-fill c-red"></i><div><b>{{ open_damages_count }}</b><span>Open damage report{{ open_damages_count|pluralize }}</span></div></a>
+ <a href="{% url 'ITAMS:module_list' 'services' %}"><i class="bi bi-wrench-adjustable c-amber"></i><div><b>{{ open_services_count }}</b><span>Open service job{{ open_services_count|pluralize }}</span></div></a>
+ <a href="{% url 'ITAMS:module_list' 'assignments' %}"><i class="bi bi-clock-history c-violet"></i><div><b>{{ overdue_count }}</b><span>Overdue return{{ overdue_count|pluralize }}</span></div></a>
+ <a href="{% url 'ITAMS:reports' %}"><i class="bi bi-shield-x c-slate"></i><div><b>{{ expired_warranties }}</b><span>Expired warrant{{ expired_warranties|pluralize:"y,ies" }}</span></div></a>
+</div>
+
 <div class="row g-3">
  <div class="col-xl-8">
   <div class="panel mb-3" id="attention"><div class="panel-head"><div><h5>Needs attention</h5><p>Damaged assets and assets currently in service</p></div><a href="{% url 'ITAMS:module_list' 'damages' %}">Damage reports <i class="bi bi-arrow-right"></i></a></div>
    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Category</th><th>Last update</th><th>Status</th></tr></thead><tbody>
    {% for a in attention_assets %}<tr><td><a class="rowlink" href="{% url 'ITAMS:asset_detail' a.pk %}"><span class="fw-semibold">{{ a.name }}</span><br><span class="code">{{ a.asset_code }}</span></a></td><td>{{ a.category }}</td><td>{{ a.updated_at|date:"j M Y" }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>
    {% empty %}<tr><td colspan="4" class="empty"><i class="bi bi-check-circle"></i> Nothing needs attention. All assets are in good shape.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="row g-3 mb-3">
+   <div class="col-md-6"><div class="panel h-100"><div class="panel-head"><div><h5>Assets by category</h5><p>Number of assets in each category</p></div><a href="{% url 'ITAMS:module_list' 'categories' %}">All <i class="bi bi-arrow-right"></i></a></div>
+    {% for c in categories %}<div class="brow"><div class="bl"><span>{{ c.category__name }}</span><b>{{ c.n }}</b></div><div class="bt"><i style="width:{{ c.pct }}%"></i></div><small>{{ c.v|floatformat:"0g" }} total value</small></div>{% empty %}<div class="empty">No assets yet.</div>{% endfor %}</div></div>
+   <div class="col-md-6"><div class="panel h-100"><div class="panel-head"><div><h5>Purchases by year</h5><p>Assets bought each year</p></div></div>
+    <div class="ycols">{% for y in years %}<div title="{{ y.n }} asset{{ y.n|pluralize }} · {{ y.v|floatformat:'0g' }}"><b>{{ y.n }}</b><span class="yc" style="height:{{ y.pct }}%"></span><em>{{ y.y }}</em></div>{% empty %}<div class="empty">No purchase dates yet.</div>{% endfor %}</div></div></div>
+  </div>
+  <div class="panel mb-3"><div class="panel-head"><div><h5>Open service jobs</h5><p>Repairs that are not finished yet</p></div><a href="{% url 'ITAMS:module_list' 'services' %}">All servicing <i class="bi bi-arrow-right"></i></a></div>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Vendor</th><th>Sent</th><th>Cost</th><th>Status</th></tr></thead><tbody>{% for sv in open_services %}<tr><td class="fw-semibold">{{ sv.asset.name }}<br><span class="code">{{ sv.asset.asset_code }}</span></td><td>{{ sv.vendor }}</td><td>{{ sv.service_date|date:"j M Y" }}</td><td>{{ sv.cost|floatformat:"0g" }}</td><td><span class="pill {{ sv.status|badge }}">{{ sv.status }}</span></td></tr>{% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-check-circle"></i> No open service jobs.</td></tr>{% endfor %}</tbody></table></div></div>
   <div class="panel"><div class="panel-head"><div><h5>Recent assignments</h5><p>Latest employee asset assignments</p></div><a href="{% url 'ITAMS:module_list' 'assignments' %}">View all <i class="bi bi-arrow-right"></i></a></div>
    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Employee</th><th>Assigned</th><th>Status</th></tr></thead><tbody>{% for a in recent_assignments %}<tr><td class="fw-semibold">{{ a.asset }}</td><td>{{ a.employee }}</td><td>{{ a.assigned_date|date:"j M Y" }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assignments yet.</td></tr>{% endfor %}</tbody></table></div></div>
  </div>
@@ -25,6 +40,10 @@
   <div class="panel mb-3"><div class="panel-head"><div><h5>Warranties ending soon</h5><p>Next 90 days</p></div><a href="{% url 'ITAMS:reports' %}">Report <i class="bi bi-arrow-right"></i></a></div>
    {% for a in warranties %}<div class="wrow"><div><b>{{ a.name }}</b><small>{{ a.asset_code }} · ends {{ a.w|date:"j M Y" }}</small></div><span class="wd {% if a.days_left <= 30 %}t-red{% else %}t-amber{% endif %}">{{ a.days_left }}<small>days</small></span></div>
    {% empty %}<div class="empty"><i class="bi bi-shield-check"></i> No warranties ending in the next 90 days.</div>{% endfor %}</div>
+  <div class="panel mb-3"><div class="panel-head"><div><h5>Departments</h5><p>Employees and assets they hold</p></div><a href="{% url 'ITAMS:module_list' 'departments' %}">All <i class="bi bi-arrow-right"></i></a></div>
+   {% for d in dept_rows %}<div class="brow"><div class="bl"><span>{{ d.name }}</span><b>{{ d.emp }}</b></div><div class="bt"><i class="alt" style="width:{{ d.pct }}%"></i></div><small>{{ d.emp }} employee{{ d.emp|pluralize }} · {{ d.held }} asset{{ d.held|pluralize }} held</small></div>{% empty %}<div class="empty">No employees yet.</div>{% endfor %}</div>
+  <div class="panel mb-3"><div class="panel-head"><div><h5>Open damage reports</h5><p>Waiting to be resolved</p></div><a href="{% url 'ITAMS:module_list' 'damages' %}">All <i class="bi bi-arrow-right"></i></a></div>
+   {% for d in open_damages %}<a class="wrow rowlink" href="{% url 'ITAMS:damage_detail' d.pk %}"><div><b>{{ d.asset.name }}</b><small>{{ d.reported_date|date:"j M Y" }}{% if d.reported_by %} · {{ d.reported_by }}{% endif %}{% if d.photo_count %} · <i class="bi bi-camera"></i> {{ d.photo_count }}{% endif %}</small></div><span class="pill {{ d.status|badge }}">{{ d.status }}</span></a>{% empty %}<div class="empty"><i class="bi bi-check-circle"></i> No open damage reports.</div>{% endfor %}</div>
   <div class="panel"><div class="panel-head"><div><h5>Recently added</h5><p>Newest assets</p></div><a href="{% url 'ITAMS:module_list' 'assets' %}">All <i class="bi bi-arrow-right"></i></a></div>
    {% for a in recent_assets %}<div class="wrow"><div><b>{{ a.name }}</b><small>{{ a.asset_code }} · {{ a.category }}</small></div><span class="pill {{ a.status|badge }}">{{ a.status }}</span></div>{% empty %}<div class="empty">No assets registered yet.</div>{% endfor %}</div>
  </div>
