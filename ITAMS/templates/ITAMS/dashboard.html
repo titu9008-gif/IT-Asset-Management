@@ -1,16 +1,33 @@
 {% extends 'ITAMS/base.html' %}{% load itams_tags %}{% block title %}Dashboard · ITAMS{% endblock %}{% block content %}
-<section class="hero"><div><span class="eyebrow">Overview</span><h1>Welcome back, {{ request.user.username }} 👋</h1><p>Here's what's happening with your IT assets today.</p></div>{% if is_admin %}<div class="hero-actions"><a class="btn btn-light" href="{% url 'ITAMS:module_create' 'assignments' %}"><i class="bi bi-arrow-left-right"></i> Assign</a><a class="btn btn-accent" href="{% url 'ITAMS:module_create' 'assets' %}"><i class="bi bi-plus-lg"></i> Add Asset</a></div>{% endif %}</section>
-<div class="row g-3 mb-4">
- <div class="col-6 col-xl-3"><div class="stat-card"><span class="ico g1"><i class="bi bi-diagram-3-fill"></i></span><div><small>Departments</small><strong>{{ departments }}</strong></div></div></div>
- <div class="col-6 col-xl-3"><div class="stat-card"><span class="ico g2"><i class="bi bi-people-fill"></i></span><div><small>Employees</small><strong>{{ employees }}</strong></div></div></div>
- <div class="col-6 col-xl-3"><div class="stat-card"><span class="ico g3"><i class="bi bi-laptop"></i></span><div><small>Total Assets</small><strong>{{ assets }}</strong></div></div></div>
- <div class="col-6 col-xl-3"><div class="stat-card"><span class="ico g4"><i class="bi bi-person-check-fill"></i></span><div><small>Assigned</small><strong>{{ assigned }}</strong></div></div></div>
+<div class="dh"><div><h1>Dashboard</h1><p>{{ today|date:"l, j F Y" }} · Welcome back, {{ request.user.username }}</p></div>
+ <div class="dh-actions"><a class="btn btn-light" href="{% url 'ITAMS:reports' %}"><i class="bi bi-bar-chart-line"></i> Reports</a>{% if is_admin %}<a class="btn btn-light" href="{% url 'ITAMS:module_create' 'assignments' %}"><i class="bi bi-arrow-left-right"></i> Assign</a><a class="btn btn-accent" href="{% url 'ITAMS:module_create' 'assets' %}"><i class="bi bi-plus-lg"></i> Add Asset</a>{% endif %}</div></div>
+
+<div class="dstats">
+ <a href="{% url 'ITAMS:module_list' 'assets' %}"><span>Total assets</span><b>{{ assets }}</b><small>{{ departments }} departments</small></a>
+ <a href="{% url 'ITAMS:module_list' 'assignments' %}"><span>Assigned</span><b>{{ assigned }}</b><small>{{ employees }} employees</small></a>
+ <a href="{% url 'ITAMS:module_list' 'assets' %}?q=Available"><span>Available</span><b>{{ available }}</b><small>ready to assign</small></a>
+ <a href="#attention"><span>Need attention</span><b class="{% if attention %}t-red{% endif %}">{{ attention }}</b><small>{{ damaged }} damaged · {{ service }} in service</small></a>
+ <a href="{% url 'ITAMS:reports' %}"><span>Purchase value</span><b>{{ purchase_value|floatformat:"0g" }}</b><small>service spend {{ service_spend|floatformat:"0g" }}</small></a>
 </div>
-<div class="row g-3 mb-4">
- <div class="col-lg-5"><div class="panel h-100"><div class="panel-head"><div><h5>Asset Health</h5><p>Current status breakdown</p></div></div>
-  <div class="health-bar">{% if assets %}<i class="seg s-green" style="flex:{{ available }}"></i><i class="seg s-amber" style="flex:{{ service }}"></i><i class="seg s-red" style="flex:{{ damaged }}"></i><i class="seg s-blue" style="flex:{{ assigned }}"></i>{% endif %}</div>
-  <ul class="legend"><li><i class="status-dot green"></i>Available<b>{{ available }}</b></li><li><i class="status-dot blue"></i>Assigned<b>{{ assigned }}</b></li><li><i class="status-dot amber"></i>Under Service<b>{{ service }}</b></li><li><i class="status-dot red"></i>Damaged<b>{{ damaged }}</b></li></ul></div></div>
- <div class="col-lg-7"><div class="panel h-100"><div class="panel-head"><div><h5>Recent Assignments</h5><p>Latest employee asset assignments</p></div><a href="{% url 'ITAMS:module_list' 'assignments' %}">View all <i class="bi bi-arrow-right"></i></a></div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Employee</th><th>Assigned</th><th>Status</th></tr></thead><tbody>{% for a in recent_assignments %}<tr><td class="fw-semibold">{{ a.asset }}</td><td>{{ a.employee }}</td><td>{{ a.assigned_date }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assignments yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+<div class="row g-3">
+ <div class="col-xl-8">
+  <div class="panel mb-3" id="attention"><div class="panel-head"><div><h5>Needs attention</h5><p>Damaged assets and assets currently in service</p></div><a href="{% url 'ITAMS:module_list' 'damages' %}">Damage reports <i class="bi bi-arrow-right"></i></a></div>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Category</th><th>Last update</th><th>Status</th></tr></thead><tbody>
+   {% for a in attention_assets %}<tr><td><a class="rowlink" href="{% url 'ITAMS:asset_detail' a.pk %}"><span class="fw-semibold">{{ a.name }}</span><br><span class="code">{{ a.asset_code }}</span></a></td><td>{{ a.category }}</td><td>{{ a.updated_at|date:"j M Y" }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>
+   {% empty %}<tr><td colspan="4" class="empty"><i class="bi bi-check-circle"></i> Nothing needs attention. All assets are in good shape.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="panel"><div class="panel-head"><div><h5>Recent assignments</h5><p>Latest employee asset assignments</p></div><a href="{% url 'ITAMS:module_list' 'assignments' %}">View all <i class="bi bi-arrow-right"></i></a></div>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset</th><th>Employee</th><th>Assigned</th><th>Status</th></tr></thead><tbody>{% for a in recent_assignments %}<tr><td class="fw-semibold">{{ a.asset }}</td><td>{{ a.employee }}</td><td>{{ a.assigned_date|date:"j M Y" }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assignments yet.</td></tr>{% endfor %}</tbody></table></div></div>
+ </div>
+ <div class="col-xl-4">
+  <div class="panel mb-3"><div class="panel-head"><div><h5>Asset status</h5><p>{{ assets }} assets in total</p></div></div>
+   <div class="health-bar">{% if assets %}{% for name,n,c in statuses %}{% if n %}<i class="seg s-{{ c }}" style="flex:{{ n }}"></i>{% endif %}{% endfor %}{% endif %}</div>
+   <ul class="legend">{% for name,n,c in statuses %}<li><i class="status-dot {{ c }}"></i>{{ name }}<b>{{ n }}</b></li>{% endfor %}</ul></div>
+  <div class="panel mb-3"><div class="panel-head"><div><h5>Warranties ending soon</h5><p>Next 90 days</p></div><a href="{% url 'ITAMS:reports' %}">Report <i class="bi bi-arrow-right"></i></a></div>
+   {% for a in warranties %}<div class="wrow"><div><b>{{ a.name }}</b><small>{{ a.asset_code }} · ends {{ a.w|date:"j M Y" }}</small></div><span class="wd {% if a.days_left <= 30 %}t-red{% else %}t-amber{% endif %}">{{ a.days_left }}<small>days</small></span></div>
+   {% empty %}<div class="empty"><i class="bi bi-shield-check"></i> No warranties ending in the next 90 days.</div>{% endfor %}</div>
+  <div class="panel"><div class="panel-head"><div><h5>Recently added</h5><p>Newest assets</p></div><a href="{% url 'ITAMS:module_list' 'assets' %}">All <i class="bi bi-arrow-right"></i></a></div>
+   {% for a in recent_assets %}<div class="wrow"><div><b>{{ a.name }}</b><small>{{ a.asset_code }} · {{ a.category }}</small></div><span class="pill {{ a.status|badge }}">{{ a.status }}</span></div>{% empty %}<div class="empty">No assets registered yet.</div>{% endfor %}</div>
+ </div>
 </div>
-<div class="panel"><div class="panel-head"><div><h5>Recently Added Assets</h5><p>Latest assets registered in the system</p></div><a href="{% url 'ITAMS:module_list' 'assets' %}">View all <i class="bi bi-arrow-right"></i></a></div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Asset Code</th><th>Name</th><th>Category</th><th>Status</th></tr></thead><tbody>{% for a in recent_assets %}<tr><td><span class="code">{{ a.asset_code }}</span></td><td class="fw-semibold">{{ a.name }}</td><td>{{ a.category }}</td><td><span class="pill {{ a.status|badge }}">{{ a.status }}</span></td></tr>{% empty %}<tr><td colspan="4" class="empty">No assets registered yet.</td></tr>{% endfor %}</tbody></table></div></div>
 {% endblock %}

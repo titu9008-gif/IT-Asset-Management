@@ -8,7 +8,9 @@ from django.conf import settings
 from django.http import Http404,HttpResponse
 from django.urls import reverse
 from django.utils import timezone
-from .reports import parse_filters,build_report
+from datetime import timedelta
+from decimal import Decimal
+from .reports import parse_filters,build_report,warranty_assets
 from .exports import build_xlsx,build_pdf
 from django.shortcuts import render,redirect,get_object_or_404
 from django.views.decorators.http import require_POST
@@ -19,10 +21,23 @@ from .forms import DepartmentForm,EmployeeForm,AssetCategoryForm,AssetForm,Assig
 
 @login_required
 def dashboard(request):
- context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':Asset.objects.count(),
- 'assigned':Asset.objects.filter(status='Assigned').count(),'available':Asset.objects.filter(status='Available').count(),
- 'service':Asset.objects.filter(status='Under Service').count(),'damaged':Asset.objects.filter(status='Damaged').count(),
- 'recent_assets':Asset.objects.select_related('category').order_by('-created_at')[:6],
+ today=timezone.localdate()
+ counts={r['status']:r['n'] for r in Asset.objects.values('status').annotate(n=Count('asset_id'))}
+ total=sum(counts.values())
+ statuses=[(n,counts.get(n,0),c) for n,c in [('Available','green'),('Assigned','blue'),('Under Service','amber'),('Damaged','red'),('Retired','slate')]]
+ warranties=[]
+ for a in warranty_assets(today,today+timedelta(days=90))[:4]:
+  a.days_left=(a.w-today).days; warranties.append(a)
+ context={'departments':Department.objects.count(),'employees':Employee.objects.count(),'assets':total,
+ 'assigned':counts.get('Assigned',0),'available':counts.get('Available',0),
+ 'service':counts.get('Under Service',0),'damaged':counts.get('Damaged',0),
+ 'attention':counts.get('Under Service',0)+counts.get('Damaged',0),
+ 'statuses':statuses,'today':today,
+ 'purchase_value':Asset.objects.aggregate(t=Sum('purchase_cost'))['t'] or Decimal('0'),
+ 'service_spend':AssetService.objects.aggregate(t=Sum('cost'))['t'] or Decimal('0'),
+ 'attention_assets':Asset.objects.filter(status__in=['Damaged','Under Service']).select_related('category').order_by('-updated_at')[:5],
+ 'warranties':warranties,
+ 'recent_assets':Asset.objects.select_related('category').order_by('-created_at')[:5],
  'recent_assignments':AssetAssignment.objects.select_related('asset','employee').order_by('-created_at')[:5]}
  return render(request,'ITAMS/dashboard.html',context)
 

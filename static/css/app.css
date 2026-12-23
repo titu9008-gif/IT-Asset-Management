@@ -130,3 +130,19 @@ footer{padding:34px 0 6px;text-align:center;color:#94a3b8;font-size:12px}
 .icon-btn.edit:hover{background:#4f46e5;color:#fff;border-color:transparent}
 .icon-btn.danger:hover{background:#dc2626;color:#fff;border-color:transparent}
 .icon-btn.view:hover,.icon-btn.edit:hover,.icon-btn.danger:hover{transform:translateY(-2px);box-shadow:0 8px 16px rgba(15,23,42,.2)}
+
+/* Dashboard (clean, practical layout) */
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.dh h1{font-size:26px;font-weight:800;color:var(--ink);margin:0;letter-spacing:-.02em}.dh p{margin:3px 0 0;color:var(--muted)}
+.dh-actions{display:flex;gap:10px;flex-wrap:wrap}
+.dstats{display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(15,23,42,.04);margin-bottom:18px;overflow:hidden}
+.dstats a{padding:16px 20px;border-right:1px solid var(--line);text-decoration:none;color:inherit;transition:.15s}.dstats a:last-child{border:0}.dstats a:hover{background:#f8faff}
+.dstats span{display:block;color:var(--muted);font-weight:600;font-size:12.5px}.dstats b{display:block;font-size:28px;font-weight:800;color:var(--ink);line-height:1.2;margin-top:2px}.dstats small{color:var(--muted);font-size:12px}
+.dstats b.t-red,.t-red{color:#dc2626}.t-amber{color:#d97706}
+.rowlink{text-decoration:none;color:inherit}.rowlink:hover .fw-semibold{color:var(--brand)}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px dashed var(--line)}.wrow:first-of-type{border-top:0}
+.wrow b{display:block;color:var(--ink);font-size:13.5px}.wrow small{color:var(--muted);font-size:12px}
+.wd{font-size:20px;font-weight:800;text-align:right;line-height:1}.wd small{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+.empty i{margin-right:6px;color:#10b981}
+@media(max-width:1199px){.dstats{grid-template-columns:repeat(2,1fr)}.dstats a{border-bottom:1px solid var(--line)}}
+.status-dot.slate{background:#94a3b8}.s-slate{background:#94a3b8}

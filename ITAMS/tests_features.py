@@ -132,6 +132,16 @@ class ReportTests(ITAMSBase):
         data = build_report(parse_filters(params or {}))
         return data, {s.key: s for s in data['sections']}
 
+    def test_dashboard_shows_attention_warranty_and_totals(self):
+        r = self.client.get(reverse('ITAMS:dashboard'))
+        self.assertEqual(r.status_code, 200)
+        for text in ['Needs attention', 'Warranties ending soon', 'Asset status', 'Purchase value', 'Recent assignments']:
+            self.assertContains(r, text)
+        self.assertContains(r, self.laptop.name)  # laptop has a warranty ending in 10 days
+        self.assertEqual(r.context['purchase_value'], Decimal('1500.50'))
+        self.assertEqual(r.context['warranties'][0].days_left, 10)
+        self.assertEqual(r.context['attention'], r.context['damaged'] + r.context['service'])
+
     def test_page_renders_with_all_sections(self):
         r = self.client.get(reverse('ITAMS:reports'))
         self.assertEqual(r.status_code, 200)
