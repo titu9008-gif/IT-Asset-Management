@@ -14,7 +14,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import BaseDocTemplate, Frame, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
-from .reports import format_cell
+from .reports import CURRENCY, format_cell
 
 BRAND = '4F46E5'
 FORMULA_STARTS = ('=', '+', '-', '@', '\t', '\r')
@@ -32,10 +32,15 @@ def _sheet_title(title, used):
     return name
 
 
+def _pdf_text(text):
+    """The PDF's built-in font has no taka sign (it would print an empty box), so the PDF writes 'Tk '."""
+    return text.replace(CURRENCY, 'Tk ')
+
+
 def _put(cell, value):
     """Write one value. Text is always stored as text, so a name such as '=1+1' can never run as a formula."""
     if isinstance(value, Decimal):
-        cell.value, cell.number_format = float(value), '#,##0.00'
+        cell.value, cell.number_format = float(value), f'"{CURRENCY}"#,##0.00'
     elif isinstance(value, datetime):
         cell.value, cell.number_format = value.replace(tzinfo=None), 'yyyy-mm-dd hh:mm'
     elif isinstance(value, date):
@@ -147,11 +152,11 @@ def build_pdf(report, sections):
     bold_r = ParagraphStyle('bold_r', parent=bold, alignment=2)
 
     def p(value, style):
-        return Paragraph(escape(format_cell(value)), style)
+        return Paragraph(escape(_pdf_text(format_cell(value))), style)
 
     story = [Paragraph('ITAMS report', h1),
              Paragraph(f"Generated {report['generated']:%Y-%m-%d %H:%M} · {escape(report['filter_text'])}", small), Spacer(1, 6)]
-    kp = [[Paragraph(f"<font size=7 color='#64748b'>{escape(k['label'])}</font><br/><b>{escape(str(k['value']))}</b>", cell) for k in report['kpis'][i:i + 4]]
+    kp = [[Paragraph(f"<font size=7 color='#64748b'>{escape(k['label'])}</font><br/><b>{escape(_pdf_text(str(k['value'])))}</b>", cell) for k in report['kpis'][i:i + 4]]
           for i in range(0, len(report['kpis']), 4)]
     kt = Table(kp, colWidths=[width / 4] * 4)
     kt.setStyle(TableStyle([('BOX', (0, 0), (-1, -1), .5, colors.HexColor('#e5e9f2')), ('INNERGRID', (0, 0), (-1, -1), .5, colors.HexColor('#e5e9f2')),

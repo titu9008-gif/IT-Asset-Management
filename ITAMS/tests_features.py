@@ -167,11 +167,11 @@ class ReportTests(ITAMSBase):
         data, s = self.sections()
         kpi = {k['label']: k['value'] for k in data['kpis']}
         self.assertEqual(kpi['Assets'], 2)
-        self.assertEqual(kpi['Purchase value'], '1,501')  # headline cards show whole numbers (1,500.50 rounds up)
+        self.assertEqual(kpi['Purchase value'], '৳1,501')  # headline cards show whole numbers (1,500.50 rounds up)
         self.assertEqual(kpi['Overdue returns'], 1)
         self.assertEqual(kpi['Warranty ending in 30 days'], 1)
         self.assertEqual(kpi['Unresolved damage'], 1)
-        self.assertEqual(kpi['Service spend'], '50')
+        self.assertEqual(kpi['Service spend'], '৳50')
         status = {r['cells'][0]: r['cells'][1] for r in s['status'].rows}
         self.assertEqual(status['Assigned'] + status['Damaged'], 2)
         self.assertEqual(s['assignments'].rows[0]['cells'][-1], 'Overdue')
@@ -219,6 +219,7 @@ class ReportTests(ITAMSBase):
         self.assertEqual(evil.data_type, 's')  # stays text, never a formula
         reg = wb['Asset register']
         self.assertEqual(reg.cell(2, 8).value, 1000.0)  # money is a real number
+        self.assertIn('৳', reg.cell(2, 8).number_format)  # ...shown with the taka sign
         self.assertTrue(reg.cell(2, 7).is_date)
 
     def test_single_section_and_pdf_export(self):
@@ -230,6 +231,18 @@ class ReportTests(ITAMSBase):
         self.assertTrue(r.content.startswith(b'%PDF'))
         r = self.client.get(reverse('ITAMS:reports_export', args=['xlsx']) + '?section=status')
         self.assertEqual(load_workbook(io.BytesIO(r.content)).sheetnames, ['Summary', 'Assets by status'])
+
+    def test_taka_sign_on_screen_and_tk_in_pdf(self):
+        from ITAMS.exports import _pdf_text
+        self.assertEqual(_pdf_text('৳1,000.00'), 'Tk 1,000.00')
+        page = self.client.get(reverse('ITAMS:reports'))
+        self.assertContains(page, '৳1,000.00')
+        dash = self.client.get(reverse('ITAMS:dashboard'))
+        self.assertContains(dash, '৳1,501')
+        self.assertContains(self.client.get(reverse('ITAMS:module_list', args=['services'])), '৳40.00')  # service cost column
+        detail = self.client.get(reverse('ITAMS:asset_detail', args=[self.laptop.pk]))
+        self.assertContains(detail, '৳1,000.00')
+        self.assertTrue(self.client.get(reverse('ITAMS:reports_export', args=['pdf'])).content.startswith(b'%PDF'))
 
     def test_special_characters_survive_pdf(self):
         Asset.objects.filter(pk=self.laptop.pk).update(name='R&D <b>laptop</b> "x"')

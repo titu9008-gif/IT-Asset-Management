@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_date
 from .models import Asset, AssetAssignment, AssetCategory, AssetDamage, AssetService, Department
 
 ZERO = Decimal('0')
+CURRENCY = '৳'   # Bangladeshi taka
 STATUS_ORDER = [s for s, _ in Asset.STATUSES]
 WARRANTY_EXPIRED_LOOKBACK_DAYS = 180
 WARRANTY_LOOKAHEAD_DAYS = 90
@@ -34,7 +35,7 @@ class Section:
 
 def _money0(value):
     """Whole-number money for the headline cards (tables keep the exact decimals)."""
-    return f'{value.quantize(Decimal(1), rounding=ROUND_HALF_UP):,}'
+    return f'{CURRENCY}{value.quantize(Decimal(1), rounding=ROUND_HALF_UP):,}'
 
 
 def _row(cells, css=''):
@@ -240,7 +241,7 @@ def format_cell(value):
     if value is None or value == '':
         return '—'
     if isinstance(value, Decimal):
-        return f'{value:,.2f}'
+        return f'{CURRENCY}{value:,.2f}'
     if isinstance(value, datetime):
         return value.strftime('%Y-%m-%d %H:%M')
     if isinstance(value, date):
